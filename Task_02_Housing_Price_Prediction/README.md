@@ -1,245 +1,467 @@
-# Task 02 — Real Estate Housing Price Prediction
+# Task 02 — California Housing Price Prediction
+
+**Datheon Machine Learning & Data Science Internship**
 
 ## 1. Project Overview
 
-This project focuses on predicting housing prices using regression techniques and the California Housing dataset.
+This project investigates the prediction of median house values in California using supervised machine learning regression techniques.
 
-The main objective is to implement and compare Ordinary Least Squares (OLS), Ridge Regression (L2 regularization), and Lasso Regression (L1 regularization) to understand how regularization affects model performance.
+Three regression models were developed and evaluated:
 
-The task includes data preprocessing, missing-value handling, feature engineering, multicollinearity analysis, hyperparameter tuning, model evaluation, and residual error analysis.
+- Ordinary Least Squares (OLS) Linear Regression
+- Ridge Regression (L2 regularization)
+- Lasso Regression (L1 regularization)
 
-## 2. Dataset Description
+The project includes exploratory data analysis, missing-value handling, categorical encoding, numerical scaling, feature engineering, hyperparameter tuning, cross-validation, model comparison, and residual analysis.
 
-**Dataset:** California Housing Dataset
+A key objective was to develop a reproducible regression workflow while preventing preprocessing data leakage.
 
-**Dataset Source:** [Housing Dataset — Hands-On Machine Learning](https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv)
+**Provisional selected model:** Ridge Regression with `alpha=1.0`, based on the lowest reported mean cross-validation RMSE.
 
-The dataset contains housing information from California districts, including geographical, demographic, and household-related attributes.
+The observed improvement over OLS was very small and should not be interpreted as a meaningful performance advantage.
 
-The target variable is `median_house_value`, representing the median house value for a district in US dollars.
+## 2. Dataset
 
-### Dataset Features
+**Dataset:** California Housing
 
-| Feature | Description |
+**Source:** Aurélien Géron's *Hands-On Machine Learning* repository
+
+**Original CSV:** [housing.csv](https://raw.githubusercontent.com/ageron/handson-ml2/master/datasets/housing/housing.csv)
+
+**Local dataset:** [`data/housing.csv`](data/housing.csv)
+
+### Dataset Characteristics
+
+| Property | Value |
 |---|---|
-| longitude | Longitude of the district |
-| latitude | Latitude of the district |
-| housing_median_age | Median age of houses in the district |
-| total_rooms | Total number of rooms |
-| total_bedrooms | Total number of bedrooms |
-| population | Population of the district |
-| households | Number of households |
-| median_income | Median income in the district, expressed in units of $10,000 |
-| ocean_proximity | Categorical attribute describing the district's proximity to the ocean |
-| median_house_value | Target variable — median house value in USD |
+| Observations | 20,640 |
+| Columns | 10 |
+| Input features | 9 |
+| Numerical input features | 8 |
+| Categorical input features | 1 |
+| Target variable | `median_house_value` |
+| Missing values | 207 in `total_bedrooms` |
+| Exact duplicate rows | 0 |
 
-The dataset includes numerical and categorical attributes, making it suitable for experimenting with preprocessing pipelines and regularized regression methods.
+The target variable represents the recorded median house value for a California district.
 
-## 3. Project Objectives
+### Target Summary
 
-The main objectives of this task are to:
+| Statistic | Value |
+|---|---:|
+| Mean | $206,855.82 |
+| Median | $179,700.00 |
+| Maximum recorded value | $500,001.00 |
+| Observations at maximum | 965 |
+| Percentage at maximum | 4.68% |
 
-1. Load and inspect the California Housing dataset using Pandas.
-2. Identify missing values, data types, and feature distributions.
-3. Perform exploratory data analysis using statistical summaries and visualizations.
-4. Examine correlations and potential multicollinearity between numerical features.
-5. Handle missing numerical values using appropriate imputation techniques.
-6. Encode categorical variables and standardize numerical features.
-7. Engineer additional features that may improve predictive performance.
-8. Implement Ordinary Least Squares, Ridge, and Lasso regression models.
-9. Tune regularization parameters using GridSearchCV.
-10. Compare models using RMSE, MAE, and R² scores.
-11. Analyze residual errors and compare predicted values against actual house prices.
+The concentration of observations at the maximum indicates upper-end target capping, which limits the observable variation among expensive housing districts.
 
-## 4. Tools and Technologies
+## 3. Exploratory Data Analysis
 
-- Python
-- Pandas
-- NumPy
-- Scikit-Learn
-- Matplotlib
-- Seaborn
-- Jupyter Notebook
-- Visual Studio Code
+The exploratory analysis examined numerical distributions, categorical characteristics, geographical patterns, and feature correlations.
 
-## 5. Planned Methodology
+### 3.1 Target Distribution
 
-### 5.1 Data Loading and Initial Inspection
+The mean house value was higher than the median, suggesting a right-skewed target distribution.
 
-The dataset will be loaded using Pandas.
+The dataset also contains a noticeable concentration at the maximum recorded house value.
 
-Initial analysis will include:
+![Target Distribution](outputs/housing_target_distribution.png)
 
-- Dataset dimensions and feature data types
-- Descriptive statistics
-- Missing-value identification
-- Duplicate-record checks
-- Distribution of the target variable
+![Target Box Plot](outputs/housing_target_boxplot.png)
 
-### 5.2 Exploratory Data Analysis
+### 3.2 Numerical Feature Distributions
 
-Exploratory data analysis will be used to understand how housing characteristics relate to median house values.
+Histograms and density curves were generated for the eight numerical predictors to examine their distributions, scales, skewness, and possible unusual observations.
 
-The planned visualizations include:
+![Numerical Feature Distributions](outputs/housing_numerical_feature_distributions.png)
 
-- Histograms of numerical attributes
-- Correlation heatmap
-- Scatter plots comparing selected features and housing prices
-- Geographical distribution of housing values
-- Target variable distribution
+### 3.3 Ocean Proximity Analysis
 
-### 5.3 Data Preprocessing
+Housing districts were grouped according to their `ocean_proximity` category.
 
-The dataset will be divided into training and testing subsets before fitting any preprocessing transformations.
+| Ocean proximity | Observations | Mean house value |
+|---|---:|---:|
+| &lt;1H OCEAN | 9,136 | $240,084.29 |
+| INLAND | 6,551 | $124,805.39 |
+| NEAR OCEAN | 2,658 | $249,433.98 |
+| NEAR BAY | 2,290 | $259,212.31 |
+| ISLAND | 5 | $380,440.00 |
 
-The preprocessing pipeline will include:
+The categories showed differences in recorded house values.
 
-**Missing-Value Imputation**
+The `ISLAND` category contained only five observations, so its summary statistics should be interpreted cautiously.
 
-Missing numerical values will be handled using SimpleImputer. Median imputation will be considered because it is less affected by extreme observations than mean imputation.
+![Ocean Proximity Analysis](outputs/housing_ocean_proximity_analysis.png)
 
-**Feature Scaling**
+### 3.4 Geographical Analysis
 
-StandardScaler will be applied to numerical features, particularly because Ridge and Lasso regularization are sensitive to differences in feature scales.
+Longitude and latitude were used to visualize the geographical distribution of recorded house values.
 
-**Categorical Encoding**
+The geographical analysis supported investigating location-related variables as predictive features, without establishing causal relationships.
 
-The `ocean_proximity` feature will be transformed into numerical form using OneHotEncoder.
+![Geographical Distribution](outputs/housing_geographical_distribution.png)
 
-**Data Leakage Prevention**
+### 3.5 Correlation Analysis
 
-Imputation, scaling, and encoding operations will be fitted only on the training data. Scikit-Learn pipelines and ColumnTransformer will be used to apply the same learned transformations consistently to validation and testing data.
+Pearson correlation analysis was performed to examine linear relationships between numerical variables.
 
-### 5.4 Feature Engineering
+The strongest observed target-related correlation was:
 
-Additional features will be investigated to represent relationships between existing housing attributes.
+**`median_income` vs `median_house_value`: r = 0.6881**
 
-Potential features include:
+Seven pairs of numerical predictors had absolute correlations of at least 0.80.
 
-- `rooms_per_household = total_rooms / households`
-- `bedrooms_per_room = total_bedrooms / total_rooms`
-- `population_per_household = population / households`
+The strongest relationships included:
 
-These features may capture housing density and household characteristics more effectively than the original attributes alone.
+| Feature pair | Pearson correlation |
+|---|---:|
+| total_bedrooms — households | 0.9797 |
+| total_rooms — total_bedrooms | 0.9304 |
+| longitude — latitude | -0.9247 |
+| total_rooms — households | 0.9185 |
+| population — households | 0.9072 |
+| total_bedrooms — population | 0.8777 |
+| total_rooms — population | 0.8571 |
 
-Division-by-zero cases and missing values will be handled appropriately.
+These correlations provided a reason to investigate regularized regression methods.
 
-Feature engineering will be performed within the training workflow to avoid introducing data leakage.
+![Correlation Heatmap](outputs/housing_correlation_heatmap.png)
 
-### 5.5 Multicollinearity Analysis
+![Feature-Target Relationships](outputs/housing_feature_target_relationships.png)
 
-Correlation analysis will be used to identify strongly related numerical variables.
+## 4. Data Preprocessing
 
-Highly correlated predictors may make coefficient estimates unstable in ordinary linear regression.
+### 4.1 Train-Test Split
 
-Ridge Regression will be investigated for its ability to reduce coefficient magnitudes, while Lasso Regression will be examined for its ability to shrink some coefficients to zero.
+The dataset was divided into training and testing subsets using Scikit-Learn's `train_test_split()`.
 
-### 5.6 Regression Model Training
+| Subset | Observations | Percentage |
+|---|---:|---:|
+| Training | 16,512 | 80% |
+| Testing | 4,128 | 20% |
 
-Three regression models will be implemented and compared.
+**Random state:** `42`
 
-**Ordinary Least Squares (OLS)**
+The training subset was used for preprocessing development, cross-validation, and hyperparameter tuning.
 
-LinearRegression will be used as the baseline model.
+The testing subset was reserved for held-out evaluation.
 
-It estimates regression coefficients by minimizing the sum of squared prediction errors.
+### 4.2 Missing-Value Imputation
 
-**Ridge Regression (L2 Regularization)**
+The `total_bedrooms` feature contained 207 missing observations.
 
-Ridge Regression adds an L2 penalty to the ordinary least squares objective.
+The missing values were handled using median imputation fitted exclusively on the training data.
 
-It reduces large coefficient values and can help stabilize models when predictors are highly correlated.
+**Learned training median:** `437.00`
 
-**Lasso Regression (L1 Regularization)**
+An unusual characteristic of the dataset was that all 207 originally missing bedroom values occurred in the seed-42 testing subset.
 
-Lasso Regression adds an L1 penalty to the regression objective.
+Additional investigation confirmed that the local dataset was byte-for-byte identical to the referenced published CSV.
 
-It can reduce some feature coefficients to zero, allowing it to perform a form of feature selection.
+The reason for the exact alignment between missing observations and the seed-42 test subset remains unresolved.
 
-### 5.7 Hyperparameter Optimization
+This limitation was documented rather than changing the random seed based on test-set missingness.
 
-GridSearchCV will be used to evaluate multiple values of the regularization parameter `alpha` for Ridge and Lasso.
+### 4.3 Categorical Encoding
 
-Cross-validation will be performed using the training data.
+The `ocean_proximity` feature was encoded using Scikit-Learn's `OneHotEncoder`.
 
-The best hyperparameters will be selected based on cross-validation performance, without using the test set for model selection.
+The encoder was configured with:
 
-### 5.8 Model Evaluation
+- `drop="first"`
+- `handle_unknown="ignore"`
 
-The models will be evaluated using three regression metrics.
+The reference category was `&lt;1H OCEAN`.
 
-| Metric | Description |
+### 4.4 Numerical Scaling
+
+Numerical features were standardized using `StandardScaler`.
+
+The scaler was fitted using training data only.
+
+Scaling was included to support consistent regularization of the numerical features in Ridge and Lasso Regression.
+
+### 4.5 Feature Engineering
+
+Three additional numerical features were created:
+
+| Engineered feature | Calculation |
 |---|---|
-| RMSE | Root Mean Squared Error; gives greater weight to larger prediction errors |
-| MAE | Mean Absolute Error; measures average absolute prediction error |
-| R² | Coefficient of determination; measures how well the model explains variation in the target |
+| Rooms per household | `total_rooms / households` |
+| Bedrooms per room | `total_bedrooms / total_rooms` |
+| Population per household | `population / households` |
 
-Lower RMSE and MAE values indicate better predictive accuracy.
+Division-by-zero cases were handled without introducing infinite values.
 
-Higher R² values generally indicate better explanatory performance, with 1 representing a perfect fit.
+The resulting feature set contained:
 
-The test set will be reserved for final evaluation after preprocessing and hyperparameter tuning decisions have been completed.
+- 11 numerical predictors, including engineered features
+- 4 one-hot encoded categorical predictors
+- **15 processed features in total**
 
-### 5.9 Residual Error Analysis
+### 4.6 Integrated Preprocessing Pipeline
 
-Residuals will be calculated as:
+The preprocessing workflow was implemented using:
+
+- `FunctionTransformer`
+- `SimpleImputer`
+- `StandardScaler`
+- `OneHotEncoder`
+- `ColumnTransformer`
+- `Pipeline`
+
+Feature engineering was applied before numerical and categorical preprocessing.
+
+The full preprocessing pipeline was included inside regression pipelines so that transformations were fitted independently within each cross-validation training fold.
+
+## 5. Regression Models
+
+### 5.1 Ordinary Least Squares Linear Regression
+
+OLS Linear Regression was used as the initial baseline.
+
+Five-fold cross-validation was performed on the training subset.
+
+### 5.2 Ridge Regression
+
+Ridge Regression was evaluated to investigate whether L2 regularization improved prediction performance and coefficient stability.
+
+Seven alpha values were evaluated:
+
+`0.01, 0.1, 1, 10, 100, 1000, 10000`
+
+GridSearchCV selected:
+
+**Best alpha: 1.0**
+
+### 5.3 Lasso Regression
+
+Lasso Regression was evaluated to investigate L1 regularization and potential feature selection.
+
+The same seven alpha candidates and five-fold cross-validation strategy were used.
+
+GridSearchCV selected:
+
+**Best alpha: 10.0**
+
+The selected Lasso model retained all 15 processed feature coefficients, meaning that no coefficients were reduced to exactly zero.
+
+## 6. Model Comparison
+
+The models were compared using five-fold cross-validation on the training subset.
+
+| Model | Mean MAE | Mean RMSE | Mean R² |
+|---|---:|---:|---:|
+| OLS Linear Regression | $48,879.91 | $67,858.78 | 0.6552 |
+| Ridge Regression | $48,876.43 | **$67,848.38** | 0.6553 |
+| Lasso Regression | $48,878.69 | $67,851.39 | 0.6553 |
+
+**Primary selection metric:** Mean cross-validation RMSE.
+
+Ridge achieved the lowest reported RMSE, improving on OLS by approximately $10.40, or 0.0153%.
+
+However, Ridge and Lasso each performed better than OLS in only one of the five validation folds.
+
+The observed differences were very small. Therefore, the results do not establish a substantial or statistically significant advantage for either regularized method.
+
+Ridge was retained as the provisional selected model under the predefined RMSE criterion.
+
+The reported tuned-model cross-validation scores may contain selection bias because the same validation folds were used to select hyperparameters and summarize their performance.
+
+![Regression Model Comparison](outputs/housing_regression_model_comparison.png)
+
+## 7. Held-Out Test Evaluation
+
+The selected Ridge Regression model (`alpha=1.0`) was evaluated on the 4,128 held-out testing observations.
+
+The fitted model and preprocessing pipeline were not modified using test-set results.
+
+### Final Ridge Performance
+
+| Metric | Test result |
+|---|---:|
+| MAE | $49,653.25 |
+| RMSE | $69,136.26 |
+| R² | 0.635242 |
+
+The test RMSE was approximately 1.90% higher than Ridge's mean cross-validation RMSE.
+
+The model explained approximately 63.5% of the target variation in the held-out test observations, as measured by R².
+
+Substantial prediction errors remained.
+
+## 8. Residual Analysis
+
+Residuals were calculated as:
 
 `Residual = Actual Value - Predicted Value`
 
-The following visualizations will be generated:
+| Statistic | Result |
+|---|---:|
+| Mean residual | +$785.17 |
+| Residual skewness | +1.0689 |
+| Underpredictions | 1,781 |
+| Overpredictions | 2,347 |
 
-- Actual vs. predicted house prices
-- Residuals vs. predicted values
-- Residual distribution histogram
-- Regression model comparison chart
+The positive mean residual indicates a small average underprediction.
 
-Residual analysis will help identify systematic prediction errors, unusual observations, and limitations of the regression models.
+The positive skewness indicates a longer positive residual tail, consistent with some relatively large underprediction errors.
 
-## 6. Expected Deliverables
+Although overpredictions were more frequent, the positive residuals were sufficiently large to produce a positive overall mean.
 
-The completed task will include:
+The residual diagnostics included actual-versus-predicted values, residuals versus predicted values, residual distribution, and absolute errors.
 
-- Jupyter Notebook containing the complete regression pipeline
-- Exploratory data analysis and correlation visualizations
-- Feature engineering and preprocessing steps
-- Ordinary Least Squares, Ridge, and Lasso models
-- Hyperparameter tuning results
-- A comparison of RMSE, MAE, and R² scores
-- Predicted vs. actual housing price plots
-- Residual error distribution plots
-- Discussion of model performance and limitations
+![Ridge Residual Diagnostics](outputs/housing_ridge_residual_diagnostics.png)
 
-## 7. Results and Discussion
+## 9. Missing-Value Subgroup Analysis
 
-This section will be updated after training and evaluating the regression models.
+The held-out test observations were divided into two groups based on whether their bedroom measurements were originally missing.
 
-The final results will include a comparison table containing the evaluation metrics for all three models.
+| Metric | Originally missing | Originally observed |
+|---|---:|---:|
+| Observations | 207 | 3,921 |
+| MAE | $48,976.56 | $49,688.98 |
+| RMSE | $67,869.07 | $69,202.52 |
 
-The discussion will examine the effects of regularization, feature engineering, and hyperparameter tuning on predictive performance.
+The missing-bedroom subgroup had approximately $712.42 lower MAE and $1,333.45 lower RMSE.
 
-Any limitations observed during the experiments will also be documented.
+Therefore, observations requiring bedroom imputation did not have higher average prediction errors in this test set.
 
-## 8. How to Run
+This finding does not establish that median imputation improved model performance. The groups may differ in characteristics other than bedroom-data availability.
 
-After the Python environment and project dependencies are configured:
+![Missing-Value Subgroup Analysis](outputs/housing_ridge_missing_value_subgroups.png)
 
-1. Open `notebooks/housing_regression.ipynb` in VS Code or Jupyter Notebook.
-2. Select the configured Python environment as the notebook kernel.
-3. Ensure the housing dataset is available in the `data/` directory.
-4. Run the notebook cells in order.
-5. Review the model comparison metrics and generated plots.
+## 10. Limitations
 
-## 9. Project Status
+The main limitations of the project are:
 
-**Status:** Documentation and environment setup in progress.
+1. **Linear modelling assumptions:** OLS, Ridge, and Lasso may not capture complex nonlinear relationships and feature interactions.
 
-Model implementation, hyperparameter optimization, and evaluation have not yet been completed.
+2. **Target-value capping:** House values are capped at a recorded maximum of $500,001, limiting the observable variation among expensive districts.
 
-## 10. Author
+3. **Strongly correlated predictors:** Several numerical input features contain overlapping information. Regularization produced only marginal improvements under the investigated configurations.
 
-**Dilara Liyanage**
+4. **Unusual missing-value distribution:** All 207 missing bedroom observations occurred in the test subset for `random_state=42`. The cause of this alignment remains unknown.
 
-BSc (Hons) Computer Science Undergraduate  
-Sri Lanka Institute of Information Technology (SLIIT)
+5. **Hyperparameter-selection bias:** Ridge and Lasso performance summaries were obtained using the folds involved in hyperparameter selection. Nested cross-validation could provide a more independent performance estimate.
 
-**Internship:** Datheon — Machine Learning and Data Science
+6. **Random geographical splitting:** Nearby districts can share characteristics, so random splitting may not represent performance in entirely unseen geographical regions.
+
+7. **Limited model families:** The project evaluated only OLS, Ridge, and Lasso rather than nonlinear or ensemble regression methods.
+
+8. **No causal conclusions:** Correlations and subgroup differences were analyzed descriptively and do not establish causal effects.
+
+## 11. Project Structure
+
+```text
+Task_02_Housing_Price_Prediction/
+├── data/
+│   └── housing.csv
+├── notebooks/
+│   └── housing_price_prediction.ipynb
+├── outputs/
+│   ├── housing_target_distribution.png
+│   ├── housing_target_boxplot.png
+│   ├── housing_numerical_feature_distributions.png
+│   ├── housing_ocean_proximity_analysis.png
+│   ├── housing_geographical_distribution.png
+│   ├── housing_correlation_heatmap.png
+│   ├── housing_feature_target_relationships.png
+│   ├── housing_linear_regression_cv_folds.csv
+│   ├── housing_linear_regression_cv_summary.csv
+│   ├── housing_ridge_alpha_comparison.csv
+│   ├── housing_ridge_cv_summary.csv
+│   ├── housing_lasso_alpha_comparison.csv
+│   ├── housing_lasso_cv_summary.csv
+│   ├── housing_lasso_coefficients.csv
+│   ├── housing_regression_model_comparison.png
+│   ├── housing_regression_model_comparison.csv
+│   ├── housing_regression_fold_comparison.csv
+│   ├── housing_ridge_test_metrics.csv
+│   ├── housing_ridge_test_predictions.csv
+│   ├── housing_ridge_residual_diagnostics.png
+│   ├── housing_ridge_residual_summary.csv
+│   ├── housing_ridge_largest_errors.csv
+│   ├── housing_ridge_missing_value_subgroups.png
+│   ├── housing_ridge_subgroup_metrics.csv
+│   └── housing_ridge_subgroup_predictions.csv
+└── README.md
+```
+
+## 12. How to Run
+
+### Prerequisites
+
+- Python 3
+- Jupyter Notebook or VS Code with Jupyter support
+- Python dependencies listed in the repository's root `requirements.txt`
+
+### Setup
+
+Clone the repository:
+
+```bash
+git clone https://github.com/DilaraLiyanage/Datheon_Machine_Learning_and_Data_Science_Internship.git
+```
+
+Navigate to the repository:
+
+```bash
+cd Datheon_Machine_Learning_and_Data_Science_Internship
+```
+
+Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate it on Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Open the notebook:
+
+`Task_02_Housing_Price_Prediction/notebooks/housing_price_prediction.ipynb`
+
+Select the project's Python environment and execute the notebook cells sequentially.
+
+The notebook supports locating the dataset from the repository root or the Task 02 notebook directory.
+
+Generated plots and CSV outputs are saved in `Task_02_Housing_Price_Prediction/outputs/`.
+
+## 13. Conclusion
+
+This project developed a reproducible machine learning workflow for California housing price prediction using OLS, Ridge, and Lasso regression.
+
+The work included exploratory analysis, missing-value handling, categorical encoding, feature scaling, engineered housing ratios, training-only cross-validation, hyperparameter tuning, and held-out test evaluation.
+
+Ridge Regression achieved the lowest reported mean cross-validation RMSE, but its advantage over OLS and Lasso was negligible.
+
+The selected Ridge model achieved a held-out test MAE of $49,653.25, RMSE of $69,136.26, and R² of approximately 0.6352.
+
+Residual analysis and a separate missing-value subgroup comparison provided additional insight into the model's limitations.
+
+The project highlights the importance of preventing data leakage, documenting unexpected data characteristics, and avoiding exaggerated conclusions from small performance differences.
+
+Future work could investigate nonlinear regression models, alternative validation strategies, and more detailed analysis of missing-data patterns.
+
+---
+
+**Project:** Datheon Machine Learning & Data Science Internship
+
+**Task:** 02 — California Housing Price Prediction
+
+**Techniques:** Exploratory Data Analysis, Feature Engineering, Scikit-Learn Pipelines, OLS, Ridge, Lasso, GridSearchCV, Cross-Validation, Regression Evaluation
+
+**Status:** Analysis and evaluation completed.
